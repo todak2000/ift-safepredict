@@ -423,8 +423,8 @@ export function optimizeOperatingWindow(resolvedState) {
     bestBalanced,
     maxSealPoint,
     avoidNotes: [
-      'Stay above P > 8.0 MPa & T > 34 °C to avoid the subcritical/near-critical transition where UIF_interval jumps to 3.59.',
-      'Keep reservoir/bottomhole temperature ≤ 125 °C where possible (above 125 °C & 35 MPa enters sparse supercritical MARS knots).',
+      'Stay above P > 8.0 MPa & T > 34 °C to avoid the subcritical/near-critical transition where UIF_interval jumps to 4.21.',
+      'Keep reservoir/bottomhole temperature below 120 °C where possible (120-140 °C enters the supercritical artefact band where the equation oscillates).',
     ],
   };
 }
@@ -440,7 +440,7 @@ export function prescribeEngineeringAction(resolved, marsResult, audit, envelope
   let decision = 'GO';
   let badgeColor = 'GREEN';
   if (trust === 'RED' || odds < 50.0) {
-    decision = 'HOLD / NO-GO';
+    decision = 'HOLD';
     badgeColor = 'RED';
   } else if (trust === 'AMBER' || odds < 85.0 || envelope.nearCritSlices > 0) {
     decision = 'CONDITIONAL GO';
@@ -467,15 +467,15 @@ export function prescribeEngineeringAction(resolved, marsResult, audit, envelope
       `P = ${pLow}–${pHigh} MPa and T = ${tLowC}–${tHighC} °C at ${resolved.inputs.MCM} mol/kg ${resolved.inputs.brineType}.`;
     logGap = true;
   } else if (audit.regime === 'sub') {
-    primaryRisk = 'Subcritical cross-laboratory portability shift (UIF_interval = 3.59 Red tier; 39.4% unadjusted EV coverage).';
+    primaryRisk = 'Subcritical cross-laboratory portability shift (UIF_interval = 4.21; 43.0% unadjusted EV coverage).';
     nextAction =
       `Do not use nominal ±2.69 mN/m bounds for permitting. Use escalated ±${marsResult.halfWidth.toFixed(2)} mN/m screening bounds ` +
       `only for preliminary scoping, and measure n ≥ 30 local IFT points across ${pLow}–${pHigh} MPa and ${tLowC}–${tHighC} °C to compute local q80.`;
     logGap = true;
-  } else if (marsResult.highTKnotFlag) {
-    primaryRisk = 'High-temperature (>125 °C at >35 MPa) sparse supercritical MARS knot transition between training campaigns.';
+  } else if (marsResult.supArtefactBand) {
+    primaryRisk = 'Supercritical 120-140 °C artefact band: equation oscillates between the 120 °C and 125 °C training isotherms (Paper 3 §7.2).';
     nextAction =
-      `Verify high-temperature IFT in a high-pressure optical cell at ${pLow}–${pHigh} MPa and ${tLowC}–${tHighC} °C ` +
+      `Do not use predictions between 120 and 140 °C without local measurements. Verify high-temperature IFT in a high-pressure optical cell at ${pLow}–${pHigh} MPa and ${tLowC}–${tHighC} °C ` +
       `with calibrated in-situ buoyancy correction before finalising deep seal capacity.`;
     logGap = true;
   } else if (trust === 'RED') {

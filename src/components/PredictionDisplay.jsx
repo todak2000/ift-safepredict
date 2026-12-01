@@ -60,7 +60,7 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
   const uifPortability = result.uifPortability ?? uif
   const intervalLabel = uif > 1.0 ? (
     <>
-      {uif.toFixed(1)}&times; escalated screening interval{uif >= 2.5 ? ' (capped)' : ''}: [{p90.toFixed(2)}, {p10.toFixed(2)}] mN/m (UIF<sub>interval</sub> = {uifPortability.toFixed(2)} &middot; Calib 80%: [{calibP90.toFixed(2)}, {calibP10.toFixed(2)}])
+      {uif.toFixed(1)}&times; escalated screening interval: [{p90.toFixed(2)}, {p10.toFixed(2)}] mN/m (UIF<sub>interval</sub> = {uifPortability.toFixed(2)} &middot; Calib 80%: [{calibP90.toFixed(2)}, {calibP10.toFixed(2)}])
     </>
   ) : (
     <>80% Conformal Interval [{p90.toFixed(2)}, {p10.toFixed(2)}] mN/m (&plusmn;{(result.halfWidth ?? 2.25).toFixed(2)} mN/m)</>
@@ -161,7 +161,7 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
         }}>
           <Info size={14} style={{ flexShrink: 0 }} />
           <span>
-            Boundary-adjacent state (Pr or Tr within ±5% of 1.00): cross-regime equation step Δγ = {boundaryDelta.toFixed(2)} mN/m. Verify sensitivity across phase transition.
+            Regime-boundary band (Paper 3 §8.3): cross-regime equation step Δγ = {boundaryDelta.toFixed(2)} mN/m; interval widened to cover both equations.
           </span>
         </div>
       )}
