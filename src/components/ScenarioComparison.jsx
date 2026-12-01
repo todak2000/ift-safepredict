@@ -44,8 +44,7 @@ export default function ScenarioComparison({ scenarios, onRemove }) {
                 <div>Brine: <span className="mono">{s.inputs.brineType}</span> (MCM = {s.inputs.MCM} mol/kg)</div>
                 <div>Regime: <strong>{s.result.regime === 'sup' ? 'Supercritical (35-term)' : 'Subcritical (16-term)'}</strong></div>
                 <div className="mono" style={{ color: STATUS_COLORS[s.result.status], fontWeight: 700, marginTop: '0.35rem' }}>
-                  {s.result.status} &middot; UIF {uifPort.toFixed(2)} &middot; &times;{mult.toFixed(1)}{mult >= 2.5 ? ' (capped)' : ''}
-                </div>
+                  {s.result.status} &middot; UIF {uifPort.toFixed(2)} &middot; &times;{mult.toFixed(1)}                </div>
               </div>
             </div>
           )

@@ -365,7 +365,7 @@ export default function App() {
               <div style={{ background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent)', marginBottom: '0.4rem' }}>Subcritical Architecture</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>16 Basis Terms</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>T<sub>r</sub> &lt; 1.0 or P<sub>r</sub> &lt; 1.0 &mdash; LOSO median nRMSE 6.35%; UIF<sub>interval</sub> = 3.59 triggers local calibration guardrails.</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>T<sub>r</sub> &lt; 1.0 or P<sub>r</sub> &lt; 1.0 &mdash; LOCO median nRMSE 10.16%; UIF<sub>interval</sub> = 4.21 triggers local calibration guardrails.</div>
               </div>
               <div style={{ background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-sup)', marginBottom: '0.4rem' }}>Supercritical Architecture</div>
@@ -388,7 +388,7 @@ export default function App() {
                     <th>Model</th>
                     <th>Test nRMSE</th>
                     <th>2-Lab EV nRMSE</th>
-                    <th>All-Lab LOSO Median</th>
+                    <th>All-Lab LOCO Median</th>
                     <th>Conformal q80 / UIF</th>
                   </tr>
                 </thead>
@@ -397,9 +397,9 @@ export default function App() {
                     <td>Subcritical</td>
                     <td>MARS 16-term</td>
                     <td>5.95%</td>
-                    <td>9.96% (Agg.) / 18.11% (All)</td>
-                    <td>6.35% (14 labs)</td>
-                    <td>±2.69 mN/m · UIF 3.59</td>
+                    <td>9.96% (Agg.) / 17.95% (All)</td>
+                    <td>10.16% (14 labs, LOCO)</td>
+                    <td>±2.69 mN/m · UIF 4.21</td>
                   </tr>
                   <tr>
                     <td>Supercritical</td>

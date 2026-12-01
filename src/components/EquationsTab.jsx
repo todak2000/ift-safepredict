@@ -226,8 +226,8 @@ const EQ_UQ = `\\begin{aligned}
 \\end{cases} \\\\[8pt]
 \\psi &= \\begin{cases}
   1.00 & \\text{GREEN} \\quad h \\le h^* \\\\
-  \\psi_{\\mathrm{UIF}} & \\text{AMBER} \\quad h^* < h \\le 3h^*\\;(\\psi_{\\mathrm{UIF}} = 3.59\\;\\text{sub},\\;1.06\\;\\text{sup}) \\\\
-  2.50 & \\text{RED} \\quad h > 3h^*
+  \\psi_{\\mathrm{UIF}} & \\text{AMBER} \\quad h^* < h \\le 3h^*\\;(\\psi_{\\mathrm{UIF}} = 4.21\\;\\text{sub},\\;1.06\\;\\text{sup}) \\\\
+  \\psi_{\\mathrm{UIF}} & \\text{RED} \\quad h > 3h^*\\;(\\text{full portability multiplier applied})
 \\end{cases}
 \\end{aligned}`
 
@@ -372,7 +372,7 @@ export default function EquationsTab() {
         <p style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginBottom: '0.75rem', lineHeight: 1.6 }}>
           Applied when <InlineMath latex="P_r < 1" /> or <InlineMath latex="T_r < 1" />.
           Output <InlineMath latex="\hat{\gamma}_{\mathrm{sub}}" /> is in mN/m.
-          Test nRMSE: 5.95 % · External validation nRMSE: 18.11 %.
+          Test nRMSE: 5.95 % · External validation nRMSE: 17.95 %.
         </p>
         <EqBlock
           label="Subcritical MARS — 15 active terms + intercept"

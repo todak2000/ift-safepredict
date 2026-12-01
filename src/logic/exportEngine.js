@@ -76,7 +76,7 @@ function drawExecutiveMasthead(doc, { subtitle, badgeText, badgeTier = 'GREEN', 
 
   doc.setFontSize(7.6);
   doc.setTextColor(148, 163, 184);
-  doc.text('Universiti Teknologi PETRONAS  |  DNV-RP-J203 Subsurface Containment Assurance', 36, 25.0);
+  doc.text('Universiti Teknologi PETRONAS  |  CO2-Brine IFT Screening Report', 36, 25.0);
 
   // Right-side Verdict Stamp & Reference Metadata
   if (badgeText) {

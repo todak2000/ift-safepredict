@@ -4,7 +4,7 @@ import RichScientificText from './RichScientificText.jsx'
 
 const LABELS = {
   GREEN: <>COMPOSITE VERDICT: GREEN &middot; In-Domain &amp; Portable</>,
-  AMBER: <>COMPOSITE VERDICT: YELLOW / AMBER &middot; Caution &mdash; Interval Escalated or Local Verification Advised</>,
+  AMBER: <>COMPOSITE VERDICT: AMBER &middot; Caution &mdash; Interval Escalated or Local Verification Advised</>,
   RED:   <>COMPOSITE VERDICT: RED &middot; Extrapolation / Uncalibrated Shift &mdash; Do Not Rely Without Lab Data</>,
 }
 

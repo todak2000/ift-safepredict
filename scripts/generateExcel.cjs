@@ -592,7 +592,7 @@ function buildInstructionsSheet(ws) {
   ws.addRow([]);
   h2('§3  Composite Trust Verdict interpretation');
   p('GREEN ✓   : Supercritical input within validated domain & portable conformal regime (UIF=1.00).');
-  p('YELLOW ⚠  : Subcritical cross-lab shift (UIF_interval=3.59 → 2.50× screening escalation) or Na₂SO₄ offset.');
+  p('YELLOW ⚠  : Subcritical cross-lab shift (UIF_interval=4.21, full portability multiplier) or Na₂SO₄ offset.');
   p('RED ⚠     : Input outside training domain bounds (e.g. subcritical BCM > 1.5 mol/kg). Collect n ≥ 30 lab points.');
   ws.addRow([]);
   h2('§4  Model training summary');

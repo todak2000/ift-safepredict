@@ -194,7 +194,7 @@ export default function InputPanel({ inputs, regime, isNearCritical, unitSystem,
         </select>
         {inputs.brineType === 'Na2SO4' && (
           <p style={{ color: 'var(--yellow)', fontSize: '0.68rem', marginTop: '0.35rem' }}>
-            Na₂SO₄ sulphate brine: unseen anion in subcritical training (+12.04% in-domain offset in Li et al., 2012); flagged in composite trust audit.
+            Na₂SO₄ sulphate brine: absent from subcritical training data; treat as extrapolation. Flagged in composite trust audit.
           </p>
         )}
       </div>

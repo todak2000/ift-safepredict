@@ -50,7 +50,7 @@ export default function StorageEstimator({ result }) {
             CO₂ Storage Capacity & Trapping Intelligence
           </span>
           <span className="card-subtitle">
-            Power-law residual trapping: E = E<sub>0</sub> &middot; (&sigma;<sub>0</sub>/&sigma;)<sup>0.7</sup> (E<sub>0</sub> = 3%, &sigma;<sub>0</sub> = 30 mN/m)
+            Power-law residual trapping: E = E<sub>0</sub> &middot; (&sigma;<sub>0</sub>/&sigma;)<sup>0.7</sup> (E<sub>0</sub> = 3%, &sigma;<sub>0</sub> = 30 mN/m) &middot; Illustrative defaults below
           </span>
         </div>
       </div>
@@ -134,7 +134,7 @@ export default function StorageEstimator({ result }) {
           <div>
             At IFT = <strong style={{ color: 'var(--text-main)' }}>{ift.toFixed(1)} mN/m</strong>, capillary trapping capacity provides{' '}
             <strong style={{ color: 'var(--accent-text)' }}>~{storage.toFixed(1)} Mt CO₂</strong> of permanent residual storage,
-            supporting <strong style={{ color: 'var(--text-main)' }}>~{(storage / 4).toFixed(1)} years</strong> of continuous 1.0 Mtpa commercial injection.
+            supporting <strong style={{ color: 'var(--text-main)' }}>~{storage.toFixed(1)} years</strong> of continuous 1.0 Mtpa commercial injection.
           </div>
         </div>
       )}

@@ -26,6 +26,7 @@ export default function SensitivityChart({ inputs, theme = 'light' }) {
     if (!inputs?.brineType) return null
 
     const baseline = predict(inputs)
+    const baseRegime = baseline.regime
     const results = []
 
     PARAMS.forEach(param => {
@@ -39,11 +40,13 @@ export default function SensitivityChart({ inputs, theme = 'light' }) {
 
         if (Math.abs(inputs[param.key] - param.min) > 0.001) {
           const testInputs = { ...inputs, [param.key]: parseFloat(lowVal.toFixed(4)), eosEstimated: false }
-          lowResults.push(predict(testInputs))
+          const r = predict(testInputs)
+          if (r.regime === baseRegime) lowResults.push(r)
         }
         if (Math.abs(param.max - inputs[param.key]) > 0.001) {
           const testInputs = { ...inputs, [param.key]: parseFloat(highVal.toFixed(4)), eosEstimated: false }
-          highResults.push(predict(testInputs))
+          const r = predict(testInputs)
+          if (r.regime === baseRegime) highResults.push(r)
         }
       }
 

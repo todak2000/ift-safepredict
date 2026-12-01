@@ -347,7 +347,7 @@ export default function CapillaryHeightCalculator({ result, inputs }) {
 
             {calcs.Hlit !== null && (
               <div className="stat-card" style={{ borderStyle: 'dashed' }}>
-                <div className="stat-label">Literature Comparator</div>
+                <div className="stat-label">{preset === 'custom' ? 'Reference IFT (Default)' : 'Literature Comparator'}</div>
                 <div className="stat-value mono" style={{ fontSize: '1.55rem', color: 'var(--text-muted)' }}>
                   {calcs.Hlit.toFixed(1)} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>m</span>
                 </div>
