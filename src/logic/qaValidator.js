@@ -54,6 +54,52 @@ export const computeADStatus = (scaledFeatures, regime) => {
   return { adStatus, h, hStar };
 };
 
+// Span-Wagner (1996) vapour-pressure ancillary for CO₂ (MPa); matches CoolProp to 1e-4 MPa
+export const psatCO2 = (T_K) => {
+  const Tc = 304.1282;
+  const Pc = 7.3773;
+  const t = 1 - T_K / Tc;
+  return Pc * Math.exp((Tc / T_K) * (-7.0602087 * t + 1.9391218 * t ** 1.5 - 1.6463597 * t ** 2 - 3.2995634 * t ** 4));
+};
+
+// W13: Measured impure-gas training data envelopes (Paper 3 §6.7, Supplement A.10)
+const IMPURE_DATA_BOUNDS = {
+  sub: {
+    CH4: { tMin: 25, tMax: 125, pMin: 0.10, pMax: 6.52, mcmMax: 3.42, xMin: 0.109, xMax: 0.890, label: '10.9 mol%' },
+    N2:  { tMin: 25, tMax: 174.88, pMin: 1.0, pMax: 5.0, mcmMax: 0, xMin: 0.2415, xMax: 0.7636, label: '24.15 mol%' },
+  },
+  sup: {
+    CH4: { tMin: 25, tMax: 125, pMin: 5.52, pMax: 34.64, mcmMax: 3.42, xMin: 0.109, xMax: 0.890, label: '10.9 mol%' },
+    N2:  { tMin: 25, tMax: 174.88, pMin: 5.0, pMax: 40.0, mcmMax: 0, xMin: 0.2415, xMax: 0.7636, label: '24.15 mol%' },
+  },
+};
+
+const checkImpureData = (regime, inputs) => {
+  const xCH4 = inputs.x_CH4 || 0;
+  const xN2 = inputs.x_N2 || 0;
+  if (xCH4 === 0 && xN2 === 0) return { isImpure: false, outOfData: false, interpGasLabel: null };
+
+  // No training row has both gases, and no impure row has CaCl2/divalent brines (BCM > 0)
+  if ((xCH4 > 0 && xN2 > 0) || (inputs.BCM || 0) > 0) {
+    return { isImpure: true, outOfData: true, interpGasLabel: null };
+  }
+
+  const gas = xCH4 > 0 ? 'CH4' : 'N2';
+  const frac = xCH4 > 0 ? xCH4 : xN2;
+  const b = IMPURE_DATA_BOUNDS[regime][gas];
+  const T_C = (inputs.T || 0) - 273.15;
+  const P = inputs.P || 0;
+  const MCM = inputs.MCM || 0;
+
+  if (T_C < b.tMin || T_C > b.tMax || P < b.pMin || P > b.pMax || MCM > b.mcmMax || frac > b.xMax) {
+    return { isImpure: true, outOfData: true, interpGasLabel: null };
+  }
+  if (frac < b.xMin) {
+    return { isImpure: true, outOfData: false, interpGasLabel: b.label };
+  }
+  return { isImpure: true, outOfData: false, interpGasLabel: null };
+};
+
 const TIER_RANK = { GREEN: 0, AMBER: 1, RED: 2 };
 const maxTier = (a, b) => (TIER_RANK[b] > TIER_RANK[a] ? b : a);
 
@@ -104,15 +150,21 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
   const p50Clipped = !!inputs.p50Clipped;
   const liEtAlFlag = inputs.brineType === 'Na2SO4';
   const subDivalentExtrap = regime === 'sub' && (inputs.BCM || 0) > 1.5;
-  // W6: Supercritical 120-140 °C artefact band (Paper 3 §7.2), any pressure
-  const supArtefactBand = regime === 'sup' && (inputs.T || 0) >= 393.15 && (inputs.T || 0) <= 413.15;
+  // W12: Supercritical fitting artefact on pseudo-reduced temperature Tr_mix in [1.29, 1.36] (Paper 3 §6.7, §7.2)
+  const Tr_mix = inputs.Tr || 0;
+  const supArtefactBand = regime === 'sup' && Tr_mix >= 1.29 && Tr_mix <= 1.36;
   // W4: Domain-bounds extrapolation check (scaled features outside [-1, 1])
   const domainViolations = checkDomainBounds(scaledFeatures, inputs, regime);
   const outOfDomain = domainViolations.length > 0;
   // W3: Subcritical sparse zone above 110 °C (383.15 K) -> RED
   const subSparseHighT = regime === 'sub' && (inputs.T || 0) > 383.15;
-  const stream = (inputs.x_CH4 || 0) > 0 || (inputs.x_N2 || 0) > 0 ? 'impure' : 'pure';
-  const isImpure = stream === 'impure';
+  // W13: Impure-gas data envelope check
+  const { isImpure, outOfData: impureOutOfData, interpGasLabel } = checkImpureData(regime, inputs);
+  const stream = isImpure ? 'impure' : 'pure';
+  // W14: Liquid CO2 check (subcritical below Tc and above Span-Wagner vapour pressure)
+  const T_K = inputs.T || 0;
+  const P_MPa = inputs.P || 0;
+  const liquidCO2 = regime === 'sub' && T_K < 304.1282 && P_MPa > psatCO2(T_K);
   const eosEstimated = !!inputs.eosEstimated;
 
   const hw = HALF_WIDTH[regime][stream];
@@ -166,11 +218,11 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
     );
   }
 
-  // 5. Supercritical 120-140 °C artefact band (W3/W6: RED)
+  // 5. Supercritical Tr_mix 1.29-1.36 artefact band (W12: RED)
   if (supArtefactBand) {
     status = maxTier(status, 'RED');
     reasons.push(
-      'The supercritical equation oscillates between the 120 °C and 125 °C training isotherms (Paper 3 §7.2). Do not use without local measurements.'
+      'The supercritical equation has a fitting artefact at reduced temperatures 1.29 to 1.36 (pure CO₂: 120 to 140 °C). With N₂ or CH₄ this band moves to lower temperatures (Paper 3 §6.7, §7.2). Do not use without local measurements.'
     );
   }
 
@@ -192,11 +244,29 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
     );
   }
 
-  // 8. Impure stream (W3: AMBER)
-  if (isImpure) {
+  // 8. Impure stream (W13 & W3)
+  if (impureOutOfData) {
+    status = maxTier(status, 'RED');
+    reasons.push(
+      'No measured data for this gas at these conditions. Predictions here can be far outside the measured range (up to 607 mN/m in the Paper 3 tests). Indicative only.'
+    );
+  } else if (interpGasLabel) {
+    status = maxTier(status, 'AMBER');
+    reasons.push(
+      `No measured data between pure CO₂ and ${interpGasLabel} for this gas. The prediction interpolates between them.`
+    );
+  } else if (isImpure) {
     status = maxTier(status, 'AMBER');
     reasons.push(
       'CO₂ with N₂ or CH₄: errors on held-out impure campaigns were 15% to 20% nRMSE (Paper 3 Table 8). Wider impure-stream interval applied. Compare with Chen et al. (2024) where it applies.'
+    );
+  }
+
+  // 8b. Liquid CO2 (W14: AMBER)
+  if (liquidCO2) {
+    status = maxTier(status, 'AMBER');
+    reasons.push(
+      'Liquid CO₂: the subcritical equation\'s temperature response is steeper than measured here (Paper 3 §6.7). Check against local data.'
     );
   }
 
@@ -241,11 +311,13 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
     {
       id: 'regime',
       label: 'Thermodynamic Regime (Kay\'s Rule)',
-      status: isNearCritical ? 'RED' : isBoundaryAdjacent ? 'AMBER' : 'GREEN',
+      status: isNearCritical ? 'RED' : isBoundaryAdjacent || liquidCO2 ? 'AMBER' : 'GREEN',
       detail: isNearCritical
         ? `${regime === 'sup' ? 'Supercritical' : 'Subcritical'} (inside ±2 °C & ±0.5 MPa near-critical gap; indicative only)`
         : isBoundaryAdjacent
         ? `${regime === 'sup' ? 'Supercritical (35-term)' : 'Subcritical (16-term)'}, regime-boundary band; both equations evaluated`
+        : liquidCO2
+        ? 'Subcritical (16-term), liquid CO₂ phase (steeper temperature slope; check local data)'
         : `${regime === 'sup' ? 'Supercritical (35-term)' : 'Subcritical (16-term)'}, unambiguous phase state`,
     },
     {
@@ -257,9 +329,11 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
     {
       id: 'portability',
       label: 'Cross-campaign interval',
-      status: subSparseHighT ? 'RED' : isImpure ? 'AMBER' : 'GREEN',
+      status: subSparseHighT || impureOutOfData ? 'RED' : isImpure ? 'AMBER' : 'GREEN',
       detail: subSparseHighT
         ? 'Not calibrated above 110 °C; interval shown for reference only.'
+        : impureOutOfData
+        ? 'Impure gas outside measured data envelope; indicative only.'
         : regime === 'sup'
         ? `Interval calibrated on 14 held-out training campaigns; covered 100% of the 92 supercritical EV points (80% nominal).`
         : `Interval calibrated on 14 held-out training campaigns; covered 75.3% of subcritical EV points inside the envelope (80% nominal). Not calibrated above 110 °C or above 1.5 mol/kg divalent.`,
@@ -268,7 +342,7 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
       id: 'chemistry',
       label: 'Brine, Thermal & Domain Audit',
       status:
-        subDivalentExtrap || outOfDomain || supArtefactBand || subSparseHighT
+        subDivalentExtrap || outOfDomain || supArtefactBand || subSparseHighT || impureOutOfData
           ? 'RED'
           : liEtAlFlag || p50Clipped || isImpure
           ? 'AMBER'
@@ -278,9 +352,13 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
         : outOfDomain
         ? `Out-of-domain: ${domainViolations.map(v => v.label).join(', ')}`
         : supArtefactBand
-        ? 'Supercritical 120–140 °C artefact band (oscillating equation)'
+        ? 'Supercritical Tr 1.29–1.36 artefact band (Paper 3 §6.7, §7.2)'
         : subSparseHighT
         ? 'Subcritical >110 °C sparse training zone (not calibrated)'
+        : impureOutOfData
+        ? 'Impure gas outside measured T/P/salinity/fraction envelope'
+        : interpGasLabel
+        ? `Impure gas below ${interpGasLabel} (interpolates between pure CO₂ and data)`
         : isImpure
         ? 'Impure CO₂ stream (N₂/CH₄): wider impure-stream LOCO interval applied'
         : liEtAlFlag
@@ -313,5 +391,7 @@ export const calculateP10P90 = (prediction, inputs, scaledFeatures, regime) => {
     supArtefactBand,
     subSparseHighT,
     isImpure,
+    impureOutOfData,
+    liquidCO2,
   };
 };

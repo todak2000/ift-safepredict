@@ -144,28 +144,93 @@ describe('predict: Synchronized Case Studies & W1-W3 Interval/Status Checks', ()
     expect(r.message).toContain('not calibrated');
   });
 
-  test('W6: UAE 10,865 ft (134 °C) in supArtefactBand, RED', () => {
+  test('W12: UAE 10,865 ft (134 °C) in supArtefactBand, RED', () => {
     const r = predict({ P: 44.85, T: 407.21, drho: 0.3941, MCM: 1.90, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.supArtefactBand).toBe(true);
     expect(r.status).toBe('RED');
-    expect(r.message).toContain('oscillates');
-    expect(r.message).toContain('120');
+    expect(r.message).toContain('fitting artefact');
+    expect(r.message).toContain('1.29 to 1.36');
   });
 
-  test('W6: Supercritical 130 °C, 20 MPa is RED due to artefact band (any pressure)', () => {
+  test('W12: Supercritical 130 °C, 20 MPa is RED due to artefact band (any pressure)', () => {
     const r = predict({ P: 20.0, T: 403.15, drho: 0.50, MCM: 0.60, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.supArtefactBand).toBe(true);
     expect(r.status).toBe('RED');
   });
 
-  test('W3: Supercritical impure 10 mol% N2, 60 °C, 20 MPa is AMBER with ±12.76 mN/m', () => {
-    const r = predict({ P: 20.0, T: 333.15, drho: 0.45, MCM: 0.50, BCM: 0, x_CH4: 0, x_N2: 0.10, brineType: 'NaCl' });
+  test('W3: Supercritical impure 25 mol% CH4, 60 °C, 20 MPa is AMBER with ±12.76 mN/m', () => {
+    const r = predict({ P: 20.0, T: 333.15, drho: 0.45, MCM: 0.50, BCM: 0, x_CH4: 0.25, x_N2: 0, brineType: 'NaCl' });
     expect(r.regime).toBe('sup');
     expect(r.isImpure).toBe(true);
     expect(r.status).toBe('AMBER');
     expect(r.halfWidth80).toBeCloseTo(12.76, 2);
     expect(r.message).toContain('Chen et al. (2024)');
     expect(r.chenPrediction).not.toBeNull();
+  });
+});
+
+describe('W15: Physics-test warnings (W12-W14)', () => {
+  test('Sup, 15 mol% CH4, 100 °C, 20 MPa -> RED (Tr = 1.299, band W12)', () => {
+    const r = predict({ P: 20.0, T: 373.15, drho: 0.45, MCM: 0, BCM: 0, x_CH4: 0.15, x_N2: 0 });
+    expect(r.regime).toBe('sup');
+    expect(r.Tr).toBeCloseTo(1.299, 2);
+    expect(r.supArtefactBand).toBe(true);
+    expect(r.status).toBe('RED');
+  });
+
+  test('Sup, 30 mol% N2, 60 °C, 20 MPa -> RED (Tr = 1.328, band W12)', () => {
+    const r = predict({ P: 20.0, T: 333.15, drho: 0.45, MCM: 0, BCM: 0, x_CH4: 0, x_N2: 0.30 });
+    expect(r.regime).toBe('sup');
+    expect(r.Tr).toBeCloseTo(1.328, 2);
+    expect(r.supArtefactBand).toBe(true);
+    expect(r.status).toBe('RED');
+  });
+
+  test('Sup, pure CO2, 130 °C, 20 MPa -> RED (band, unchanged)', () => {
+    const r = predict({ P: 20.0, T: 403.15, drho: 0.50, MCM: 0, BCM: 0, x_CH4: 0, x_N2: 0 });
+    expect(r.supArtefactBand).toBe(true);
+    expect(r.status).toBe('RED');
+  });
+
+  test('Sub, 10 mol% CH4, 10 °C, 20 MPa -> RED (P above 6.52 MPa for subcritical CH4, W13)', () => {
+    const r = predict({ P: 20.0, T: 283.15, drho: 0.80, MCM: 0, BCM: 0, x_CH4: 0.10, x_N2: 0 });
+    expect(r.regime).toBe('sub');
+    expect(r.impureOutOfData).toBe(true);
+    expect(r.status).toBe('RED');
+    expect(r.message).toContain('607 mN/m');
+  });
+
+  test('Sup, 5 mol% N2, 60 °C, 20 MPa -> AMBER (below 24.15 mol% N2, W13)', () => {
+    const r = predict({ P: 20.0, T: 333.15, drho: 0.45, MCM: 0, BCM: 0, x_CH4: 0, x_N2: 0.05 });
+    expect(r.regime).toBe('sup');
+    expect(r.impureOutOfData).toBe(false);
+    expect(r.status).toBe('AMBER');
+    expect(r.message).toContain('24.15 mol%');
+  });
+
+  test('Sup, 30 mol% N2, 1 mol/kg NaCl, 40 °C, 20 MPa -> RED (N2 data are water only, W13)', () => {
+    const r = predict({ P: 20.0, T: 313.15, drho: 0.45, MCM: 1.0, BCM: 0, x_CH4: 0, x_N2: 0.30 });
+    expect(r.regime).toBe('sup');
+    expect(r.impureOutOfData).toBe(true);
+    expect(r.status).toBe('RED');
+  });
+
+  test('Sub, pure CO2, 25 °C, 15 MPa -> AMBER (liquid CO2, W14)', () => {
+    const r = predict({ P: 15.0, T: 298.15, drho: 0.25, MCM: 0, BCM: 0, x_CH4: 0, x_N2: 0 });
+    expect(r.regime).toBe('sub');
+    expect(r.liquidCO2).toBe(true);
+    expect(r.status).toBe('AMBER');
+    expect(r.message).toContain('Liquid CO₂');
+  });
+
+  test('Sub, pure CO2, 50 °C, 3 MPa -> GREEN (unless leverage) (gas, inside all checks)', () => {
+    const r = predict({ P: 3.0, T: 323.15, drho: 0.93, MCM: 0, BCM: 0, x_CH4: 0, x_N2: 0 });
+    expect(r.regime).toBe('sub');
+    expect(r.liquidCO2).toBe(false);
+    expect(['GREEN', 'AMBER']).toContain(r.status);
+    if (r.adStatus === 'GREEN') {
+      expect(r.status).toBe('GREEN');
+    }
   });
 });
 

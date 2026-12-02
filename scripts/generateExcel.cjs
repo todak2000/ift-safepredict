@@ -492,7 +492,7 @@ function buildInputSheet(ws, wb) {
 
   const qaRow = ws.addRow([
     'Composite Trust Verdict',
-    `=IF(OR(AND(B${regimeRowNum}="Subcritical",OR(B${prRowNum}<0.0135,B${prRowNum}>4.695,B6>1.5,(B3-273.15)>110)),AND(B${regimeRowNum}="Supercritical",OR(B${prRowNum}<1.000,B${prRowNum}>9.419,AND((B3-273.15)>=120,(B3-273.15)<=140)))),"RED ⚠ Extrapolation / Uncalibrated",IF(OR(B7>0,B8>0,B${brineRowNum}="Na2SO4"),"AMBER ⚠ Caution","GREEN ✓ Within Checks"))`,
+    `=IF(OR(AND(B${regimeRowNum}="Subcritical",OR(B${prRowNum}<0.0135,B${prRowNum}>4.695,B6>1.5,(B3-273.15)>110)),AND(B${regimeRowNum}="Supercritical",OR(B${prRowNum}<1.000,B${prRowNum}>9.419,AND(B${trRowNum}>=1.29,B${trRowNum}<=1.36)))),"RED ⚠ Extrapolation / Uncalibrated",IF(OR(B7>0,B8>0,B${brineRowNum}="Na2SO4"),"AMBER ⚠ Caution","GREEN ✓ Within Checks"))`,
     '', 'GREEN / AMBER / RED',
   ]);
   qaRow.eachCell(c => { c.border = border('thin'); });
