@@ -181,8 +181,9 @@ export function auditCompositeTrust(marsResult) {
     boundaryDelta: marsResult.boundaryDelta,
     leverageH: Number(marsResult.h.toFixed(4)),
     leverageThreshold: Number(marsResult.hStar.toFixed(4)),
-    uifApplied: marsResult.uif,
-    uifPortability: marsResult.uifPortability,
+    halfWidth80: marsResult.halfWidth80,
+    halfWidth95: marsResult.halfWidth95,
+    stream: marsResult.stream,
     reasons: marsResult.reasons,
     checks: marsResult.checks,
     summaryMessage: marsResult.message,
@@ -423,8 +424,8 @@ export function optimizeOperatingWindow(resolvedState) {
     bestBalanced,
     maxSealPoint,
     avoidNotes: [
-      'Stay above P > 8.0 MPa & T > 34 °C to avoid the subcritical/near-critical transition where UIF_interval jumps to 4.21.',
-      'Keep reservoir/bottomhole temperature below 120 °C where possible (120-140 °C enters the supercritical artefact band where the equation oscillates).',
+      'Stay above P > 8.0 MPa & T > 34 °C to avoid the subcritical/near-critical transition and regime-boundary band.',
+      'Keep reservoir/bottomhole temperature below 120 °C where possible (120–140 °C enters the supercritical artefact band where the equation oscillates).',
     ],
   };
 }
@@ -467,10 +468,9 @@ export function prescribeEngineeringAction(resolved, marsResult, audit, envelope
       `P = ${pLow}–${pHigh} MPa and T = ${tLowC}–${tHighC} °C at ${resolved.inputs.MCM} mol/kg ${resolved.inputs.brineType}.`;
     logGap = true;
   } else if (audit.regime === 'sub') {
-    primaryRisk = 'Subcritical cross-laboratory portability shift (UIF_interval = 4.21; 43.0% unadjusted EV coverage).';
+    primaryRisk = `Subcritical regime: 80% LOCO half-width is ±${marsResult.halfWidth80.toFixed(2)} mN/m (75.3% EV coverage inside the ≤110 °C, ≤1.5 mol/kg envelope).`;
     nextAction =
-      `Do not use nominal ±2.69 mN/m bounds for permitting. Use escalated ±${marsResult.halfWidth.toFixed(2)} mN/m screening bounds ` +
-      `only for preliminary scoping, and measure n ≥ 30 local IFT points across ${pLow}–${pHigh} MPa and ${tLowC}–${tHighC} °C to compute local q80.`;
+      `Use the ±${marsResult.halfWidth80.toFixed(2)} mN/m LOCO screening bounds for preliminary scoping, and measure n ≥ 30 local IFT points across ${pLow}–${pHigh} MPa and ${tLowC}–${tHighC} °C for site-specific calibration.`;
     logGap = true;
   } else if (marsResult.supArtefactBand) {
     primaryRisk = 'Supercritical 120-140 °C artefact band: equation oscillates between the 120 °C and 125 °C training isotherms (Paper 3 §7.2).';
@@ -504,13 +504,13 @@ export function prescribeEngineeringAction(resolved, marsResult, audit, envelope
   }
 
   const eqCited =
-    audit.regime === 'sup' ? 'Sup-MARS-35t (35 hinge basis terms, q80 = 2.25 mN/m)' : 'Sub-MARS-16t (16 hinge basis terms, q80 = 2.69 mN/m)';
+    audit.regime === 'sup' ? 'Sup-MARS-35t (35 hinge basis terms)' : 'Sub-MARS-16t (16 hinge basis terms)';
 
   const plainReport = [
     `### Executive Containment Assurance Verdict: **${decision}**`,
     `- **Formation & Basis:** ${resolved.siteName} (${resolved.basisNote}) — P = ${resolved.inputs.P.toFixed(2)} MPa, T = ${(resolved.inputs.T - 273.15).toFixed(2)} °C (${resolved.inputs.T.toFixed(2)} K), ${resolved.inputs.brineType} (MCM = ${resolved.inputs.MCM}, BCM = ${resolved.inputs.BCM} mol/kg), Δρ = ${resolved.inputs.drho.toFixed(4)} g/cm³.`,
-    `- **MARS Equation & Interval:** Evaluated via **${eqCited}**. Predicted IFT: **P90 = ${marsResult.p90.toFixed(2)}**, **P50 = ${marsResult.p50.toFixed(2)}**, **P10 = ${marsResult.p10.toFixed(2)} mN/m** (applied UIF = ${marsResult.uif.toFixed(2)}×).`,
-    `- **Composite Trust Audit:** **${trust}** (Hat leverage h = ${audit.leverageH} / h* = ${audit.leverageThreshold}, cross-lab UIF_interval = ${audit.uifPortability.toFixed(2)}).`,
+    `- **MARS Equation & Interval:** Evaluated via **${eqCited}**. Predicted IFT: **P90 = ${marsResult.p90.toFixed(2)}**, **P50 = ${marsResult.p50.toFixed(2)}**, **P10 = ${marsResult.p10.toFixed(2)} mN/m** (80% LOCO half-width = ±${marsResult.halfWidth80.toFixed(2)} mN/m; 95% = ±${marsResult.halfWidth95.toFixed(2)} mN/m).`,
+    `- **Composite Trust Audit:** **${trust}** (Hat leverage h = ${audit.leverageH} / h* = ${audit.leverageThreshold}, stream = ${audit.stream}).`,
     `- **Capillary Propagation (r_c = ${prop.rcLabel}, θ = ${prop.thetaDeg}°, assumed fixed inputs):** Entry pressure P_c(P50) = ${prop.Pc_MPa.p50.toFixed(2)} MPa; static column height **P90 = ${prop.H_m.p90} m / P50 = ${prop.H_m.p50} m / P10 = ${prop.H_m.p10} m**${prop.M_Mt ? `; static patch capacity (${resolved.rock.areaKm2} km²): **${prop.M_Mt.p90} / ${prop.M_Mt.p50} / ${prop.M_Mt.p10} Mt**` : ''}.`,
     optimization
       ? `- **Optimal GREEN Operating Window:** P ∈ [${optimization.safeWindowP_MPa[0].toFixed(1)}, ${optimization.safeWindowP_MPa[1].toFixed(1)}] MPa, T ∈ [${optimization.safeWindowT_C[0].toFixed(1)}, ${optimization.safeWindowT_C[1].toFixed(1)}] °C; best storage-efficiency operating point at **P* = ${optimization.bestBalanced.P.toFixed(2)} MPa, T* = ${optimization.bestBalanced.T_C.toFixed(1)} °C** (IFT P50 = ${optimization.bestBalanced.p50} mN/m, conservative H90 = ${optimization.bestBalanced.H90} m).`
@@ -654,7 +654,7 @@ function buildPipelineResult({
       tool: 'auditCompositeTrust',
       badge: audit.compositeVerdict,
       title: 'Composite Trust Audit',
-      detail: `Leverage h = ${audit.leverageH} (threshold h* = ${audit.leverageThreshold}) · UIF_interval = ${audit.uifPortability.toFixed(2)} · Applied multiplier = ${audit.uifApplied.toFixed(2)}×`,
+      detail: `Leverage h = ${audit.leverageH} (threshold h* = ${audit.leverageThreshold}) · 80% LOCO half-width = ±${audit.halfWidth80.toFixed(2)} mN/m (${audit.stream})`,
     },
     {
       step: 4,

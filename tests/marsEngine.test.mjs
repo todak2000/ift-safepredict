@@ -1,9 +1,9 @@
 import { describe, test, expect } from '@jest/globals';
 
-import { predict, jerauldKazemi, subImpurityCorrection } from '../src/logic/predict.js';
+import { predict, jerauldKazemi, chen2024Gmdh } from '../src/logic/predict.js';
 import { marsSubcritical, marsSupercritical } from '../src/logic/marsEngine.js';
 import { scaleFeatures, minMaxScale, DOMAIN_BOUNDS } from '../src/logic/scalers.js';
-import { computeADStatus, UIF_PORTABILITY } from '../src/logic/qaValidator.js';
+import { computeADStatus, HALF_WIDTH, Q_TEST, EV_COVERAGE_80 } from '../src/logic/qaValidator.js';
 import { H_STAR } from '../src/logic/hatMatrix.js';
 import { co2Density, computeDrho } from '../src/logic/eosEngine.js';
 import { runDeterministicWorkflow, sanitizeExecutiveNarrative } from '../src/logic/agentEngine.js';
@@ -75,26 +75,34 @@ describe('marsEngine & hatMatrix', () => {
   });
 });
 
-describe('F1: UIF_PORTABILITY updated to 172-point corrected values', () => {
-  test('subcritical UIF = 4.2147, supercritical UIF = 1.0559', () => {
-    expect(UIF_PORTABILITY.sub).toBeCloseTo(4.2147, 4);
-    expect(UIF_PORTABILITY.sup).toBeCloseTo(1.0559, 4);
+describe('W1: LOCO split-conformal half-widths replace EV-fitted UIF', () => {
+  test('HALF_WIDTH matches Paper 3 §8.4 LOCO values (pure & impure, 80% & 95%)', () => {
+    expect(HALF_WIDTH.sub.pure.p80).toBeCloseTo(4.06, 2);
+    expect(HALF_WIDTH.sub.pure.p95).toBeCloseTo(7.43, 2);
+    expect(HALF_WIDTH.sub.impure.p80).toBeCloseTo(12.54, 2);
+    expect(HALF_WIDTH.sub.impure.p95).toBeCloseTo(19.86, 2);
+    expect(HALF_WIDTH.sup.pure.p80).toBeCloseTo(3.92, 2);
+    expect(HALF_WIDTH.sup.pure.p95).toBeCloseTo(8.13, 2);
+    expect(HALF_WIDTH.sup.impure.p80).toBeCloseTo(12.76, 2);
+    expect(HALF_WIDTH.sup.impure.p95).toBeCloseTo(19.29, 2);
+    expect(Q_TEST.sub.p80).toBeCloseTo(2.69, 2);
+    expect(Q_TEST.sup.p80).toBeCloseTo(2.25, 2);
+    expect(EV_COVERAGE_80.sub).toContain('75.3%');
+    expect(EV_COVERAGE_80.sup).toContain('100%');
   });
 });
 
-describe('predict: Synchronized Thesis & Paper 4 Field Case Studies', () => {
-  test('Sleipner: Supercritical p50=30.87 GREEN, not boundary-adjacent under F5 narrowed band', () => {
+describe('predict: Synchronized Case Studies & W1-W3 Interval/Status Checks', () => {
+  test('Sleipner: Supercritical p50=30.87 GREEN, ±3.92 mN/m (80%), not boundary-adjacent', () => {
     const r = predict({ P: 10.30, T: 310.15, drho: 0.3916, MCM: 0.60, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.regime).toBe('sup');
     expect(r.isNearCritical).toBe(false);
-    // F5: Sleipner (37 °C) is outside the narrowed boundary band (Tc,eff + 3.9 = 308.18 K < 310.15 K)
     expect(r.isBoundaryAdjacent).toBe(false);
     expect(r.p50).toBeCloseTo(30.87, 2);
-    expect(r.p90).toBeCloseTo(28.62, 2);
-    expect(r.p10).toBeCloseTo(33.12, 2);
+    expect(r.halfWidth80).toBeCloseTo(3.92, 2);
+    expect(r.p90).toBeCloseTo(30.87 - 3.92, 1);
+    expect(r.p10).toBeCloseTo(30.87 + 3.92, 1);
     expect(r.status).toBe('GREEN');
-    expect(r.uifPortability).toBeCloseTo(1.06, 2);
-    // F7: J&K prediction for pure CO2
     expect(r.jkPrediction).not.toBeNull();
     expect(r.jkPrediction).toBeCloseTo(31.92, 0);
     const regChk = r.checks.find(c => c.id === 'regime');
@@ -102,53 +110,62 @@ describe('predict: Synchronized Thesis & Paper 4 Field Case Studies', () => {
     expect(regChk.detail).not.toContain('boundary-adjacent');
   });
 
-  test('In Salah (MCM=0.44, EOS drho=0.5482): Supercritical p50=30.54 GREEN', () => {
+  test('In Salah (MCM=0.44, EOS drho=0.5482): Supercritical p50=30.54 GREEN, ±3.92 mN/m', () => {
     const r = predict({ P: 18.00, T: 363.15, drho: 0.5482, MCM: 0.44, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.regime).toBe('sup');
     expect(r.p50).toBeCloseTo(30.54, 2);
+    expect(r.halfWidth80).toBeCloseTo(3.92, 2);
     expect(r.status).toBe('GREEN');
-    // F7: J&K for pure CO2
     expect(r.jkPrediction).not.toBeNull();
     expect(r.jkPrediction).toBeCloseTo(31.24, 0);
   });
 
-  test('Peterhead subcritical: p50=44.05, full UIF 4.21 portability interval (no 2.5x cap), AMBER', () => {
+  test('Peterhead subcritical: p50=44.05, ±4.06 mN/m (80% LOCO pure), GREEN or AMBER (leverage only)', () => {
     const r = predict({ P: 5.20, T: 305.15, drho: 0.9169, MCM: 1.50, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.regime).toBe('sub');
     expect(r.p50).toBeCloseTo(44.05, 2);
-    expect(r.status).toBe('AMBER');
-    // F2: Full UIF_PORTABILITY.sub, not capped at 2.5
-    expect(r.uif).toBeCloseTo(4.2147, 2);
-    expect(r.uifPortability).toBeCloseTo(4.21, 2);
-    // halfWidth = 2.6928 * 4.2147 ≈ 11.35
-    expect(r.halfWidth).toBeCloseTo(11.35, 1);
-    expect(r.p10).toBeCloseTo(55.40, 1);
-    expect(r.p90).toBeCloseTo(32.70, 1);
-    // F1/F2: Updated message references 4.21, no "capped" language
-    expect(r.message).toContain('4.21');
-    expect(r.message).not.toContain('capped');
-    expect(r.message).not.toContain('2.5×');
+    expect(['GREEN', 'AMBER']).toContain(r.status);
+    expect(r.halfWidth80).toBeCloseTo(4.06, 2);
+    expect(r.p10).toBeCloseTo(44.05 + 4.06, 1);
+    expect(r.p90).toBeCloseTo(44.05 - 4.06, 1);
+    expect(r.message).not.toContain('4.21');
     const portChk = r.checks.find(c => c.id === 'portability');
-    expect(portChk.detail).toContain('4.21');
-    expect(portChk.detail).not.toContain('capped');
-    // F7: J&K for subcritical pure CO2 (±1 mN/m tolerance for PR vs CoolProp density difference)
+    expect(portChk.label).toBe('Cross-campaign interval');
+    expect(portChk.detail).toContain('75.3%');
     expect(r.jkPrediction).not.toBeNull();
     expect(Math.abs(r.jkPrediction - 43.35)).toBeLessThan(1.0);
   });
 
-  test('F4: UAE 10,865 ft (134 °C) in supArtefactBand, upgraded to RED', () => {
+  test('W3: Subcritical pure CO2 at 120 °C, 5 MPa is RED (above 110 °C, not calibrated)', () => {
+    const r = predict({ P: 5.0, T: 393.15, drho: 0.85, MCM: 0.5, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
+    expect(r.regime).toBe('sub');
+    expect(r.subSparseHighT).toBe(true);
+    expect(r.status).toBe('RED');
+    expect(r.message).toContain('not calibrated');
+  });
+
+  test('W6: UAE 10,865 ft (134 °C) in supArtefactBand, RED', () => {
     const r = predict({ P: 44.85, T: 407.21, drho: 0.3941, MCM: 1.90, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.supArtefactBand).toBe(true);
-    // F4: Status RED (was AMBER with old highTKnotFlag)
     expect(r.status).toBe('RED');
     expect(r.message).toContain('oscillates');
     expect(r.message).toContain('120');
   });
 
-  test('F4: Supercritical 130 °C is RED due to artefact band (any pressure)', () => {
+  test('W6: Supercritical 130 °C, 20 MPa is RED due to artefact band (any pressure)', () => {
     const r = predict({ P: 20.0, T: 403.15, drho: 0.50, MCM: 0.60, BCM: 0, x_CH4: 0, x_N2: 0, brineType: 'NaCl' });
     expect(r.supArtefactBand).toBe(true);
     expect(r.status).toBe('RED');
+  });
+
+  test('W3: Supercritical impure 10 mol% N2, 60 °C, 20 MPa is AMBER with ±12.76 mN/m', () => {
+    const r = predict({ P: 20.0, T: 333.15, drho: 0.45, MCM: 0.50, BCM: 0, x_CH4: 0, x_N2: 0.10, brineType: 'NaCl' });
+    expect(r.regime).toBe('sup');
+    expect(r.isImpure).toBe(true);
+    expect(r.status).toBe('AMBER');
+    expect(r.halfWidth80).toBeCloseTo(12.76, 2);
+    expect(r.message).toContain('Chen et al. (2024)');
+    expect(r.chenPrediction).not.toBeNull();
   });
 });
 
@@ -173,19 +190,20 @@ describe('F7: Jerauld & Kazemi (2022) correlation', () => {
   });
 });
 
-describe('F8: Subcritical impure-stream correction', () => {
-  test('subImpurityCorrection returns a finite additive correction', () => {
-    // Mid-range inputs within correction bounds
-    const corr = subImpurityCorrection(0.5, 0.9);
-    expect(corr).toBeGreaterThan(-20);
-    expect(corr).toBeLessThan(50);
-    expect(Number.isFinite(corr)).toBe(true);
+describe('Optional: Chen et al. (2024) GMDH impure-stream comparison', () => {
+  test('chen2024Gmdh returns physical IFT for impure streams within bounds', () => {
+    const val = chen2024Gmdh(20.0, 333.15, 0.5, 0, 0, 0.10);
+    expect(val).toBeGreaterThan(15);
+    expect(val).toBeLessThan(60);
   });
 
-  test('hybridPrediction is null for supercritical impure (no sup correction)', () => {
-    const r = predict({ P: 15.0, T: 350.0, drho: 0.40, MCM: 0.5, BCM: 0, x_CH4: 0.10, x_N2: 0 });
-    expect(r.regime).toBe('sup');
-    expect(r.hybridPrediction).toBeNull();
+  test('predict populates chenPrediction for impure <=80% CH4 / <=75% N2 and null for pure CO2', () => {
+    const rPure = predict({ P: 10.30, T: 310.15, drho: 0.3916, MCM: 0.60, BCM: 0, x_CH4: 0, x_N2: 0 });
+    expect(rPure.chenPrediction).toBeNull();
+
+    const rImpure = predict({ P: 20.0, T: 333.15, drho: 0.45, MCM: 0.5, BCM: 0, x_CH4: 0.20, x_N2: 0 });
+    expect(rImpure.chenPrediction).not.toBeNull();
+    expect(rImpure.chenDelta).toBeCloseTo(rImpure.p50 - rImpure.chenPrediction, 6);
   });
 });
 
@@ -207,15 +225,16 @@ describe('F3: Domain-bounds extrapolation replaces hard-coded ceilings', () => {
   });
 });
 
-describe('F5: Narrowed regime-boundary band (Paper 3 §8.3)', () => {
-  test('pure CO2 at 30 °C, 10 MPa is in the boundary band', () => {
+describe('W5: Narrowed regime-boundary band (Paper 3 §8.3)', () => {
+  test('pure CO2 at 30 °C, 10 MPa is in the boundary band (AMBER, ±4.06 + jump)', () => {
     // T = 303.15 K, Tc = 304.28 K. P = 10 MPa > Pc = 7.377 MPa.
     // T is within [Tc - 3.1, Tc + 3.9] = [301.18, 308.18].
     const r = predict({ P: 10.0, T: 303.15, drho: 0.90, MCM: 0.5, BCM: 0, x_CH4: 0, x_N2: 0 });
     expect(r.isBoundaryAdjacent).toBe(true);
     expect(r.boundaryDelta).toBeGreaterThan(0);
-    // Status at least AMBER due to boundary band + subcritical portability
-    expect(r.status).not.toBe('GREEN');
+    expect(r.altP50).not.toBeNull();
+    expect(r.halfWidth80).toBeCloseTo(4.06 + r.boundaryDelta, 2);
+    expect(r.status).toBe('AMBER');
   });
 
   test('Sleipner (37 °C) is NOT in the narrowed boundary band', () => {
@@ -224,11 +243,12 @@ describe('F5: Narrowed regime-boundary band (Paper 3 §8.3)', () => {
   });
 });
 
-describe('F9: EoS disclosure', () => {
-  test('eosEstimated flag adds Peng-Robinson disclosure to message', () => {
+describe('W11: EoS disclosure', () => {
+  test('eosEstimated flag adds Peng-Robinson and §7.3 sensitivity disclosure to message', () => {
     const r = predict({ P: 10.0, T: 323.0, drho: 0.38, MCM: 0.5, BCM: 0, x_CH4: 0, x_N2: 0, eosEstimated: true });
-    expect(r.message).toContain('Peng-Robinson');
+    expect(r.message).toContain('Peng–Robinson');
     expect(r.message).toContain('0.03');
+    expect(r.message).toContain('0.017');
   });
 });
 

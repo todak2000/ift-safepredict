@@ -42,9 +42,11 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
   }
 
   const {
-    p10, p50, p90, calibP10, calibP90, status, adStatus, message, uif, h, hStar,
+    p10, p50, p90, p10_95, p90_95, halfWidth80, halfWidth95, evCoverage80,
+    status, adStatus, message, h, hStar,
     regime, Pr, Tr, drho_sq, eosEstimated, p50Clipped, rawP50, checks,
-    isBoundaryAdjacent, boundaryDelta,
+    isBoundaryAdjacent, boundaryDelta, altP50, altRegime,
+    jkPrediction, jkDelta, chenPrediction, chenDelta, subSparseHighT,
   } = result
 
   const fullInputs = {
@@ -57,13 +59,13 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
   const handleCSV = () => exportCSV(fullInputs, result, regime)
   const handlePDF = () => exportPDF(fullInputs, result, regime)
 
-  const uifPortability = result.uifPortability ?? uif
-  const intervalLabel = uif > 1.0 ? (
+  const hw80 = halfWidth80 ?? result.halfWidth ?? 3.92
+  const hw95 = halfWidth95 ?? hw80 * 1.9
+  const intervalLabel = (
     <>
-      {uif.toFixed(1)}&times; escalated screening interval: [{p90.toFixed(2)}, {p10.toFixed(2)}] mN/m (UIF<sub>interval</sub> = {uifPortability.toFixed(2)} &middot; Calib 80%: [{calibP90.toFixed(2)}, {calibP10.toFixed(2)}])
+      80% Conformal Interval [{p90.toFixed(2)}, {p10.toFixed(2)}] mN/m (&plusmn;{hw80.toFixed(2)} mN/m)
+      {subSparseHighT && <span style={{ color: 'var(--red)', marginLeft: '0.4rem' }}>&middot; Not calibrated above 110 °C</span>}
     </>
-  ) : (
-    <>80% Conformal Interval [{p90.toFixed(2)}, {p10.toFixed(2)}] mN/m (&plusmn;{(result.halfWidth ?? 2.25).toFixed(2)} mN/m)</>
   )
 
   return (
@@ -135,24 +137,68 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
       </div>
 
       <div className="hud-conformal-strip" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-          <ShieldCheck size={16} color={status === 'GREEN' ? 'var(--green)' : status === 'AMBER' ? 'var(--yellow)' : 'var(--red)'} />
-          <span className="mono" style={{ fontSize: '0.86rem' }}>{intervalLabel}</span>
-          {eosEstimated && <span className="eos-tag">Δρ PR-EOS</span>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <ShieldCheck size={16} color={status === 'GREEN' ? 'var(--green)' : status === 'AMBER' ? 'var(--yellow)' : 'var(--red)'} />
+            <span className="mono" style={{ fontSize: '0.86rem' }}>{intervalLabel}</span>
+            {eosEstimated && <span className="eos-tag">Δρ PR-EOS</span>}
+          </div>
+          {p90_95 !== undefined && p10_95 !== undefined && (
+            <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', paddingLeft: '1.55rem' }}>
+              95% Interval [{p90_95.toFixed(2)}, {p10_95.toFixed(2)}] mN/m (&plusmn;{hw95.toFixed(2)} mN/m)
+              {evCoverage80 && <> &middot; EV 80% check: {evCoverage80}</>}
+            </div>
+          )}
         </div>
         <div className="mono" style={{ fontSize: '0.84rem' }}>
           P<sub>r</sub> = {Pr?.toFixed(3)} &middot; T<sub>r</sub> = {Tr?.toFixed(3)} &middot; (&Delta;&rho;)<sup>2</sup> = {drho_sq?.toFixed(4)}
         </div>
       </div>
 
-      {isBoundaryAdjacent && boundaryDelta !== null && boundaryDelta > 2.0 && (
+      {(jkPrediction !== null || chenPrediction !== null) && (
+        <div style={{
+          marginTop: '0.5rem',
+          padding: '0.4rem 0.75rem',
+          background: 'var(--bg-input)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-sm)',
+          fontSize: '0.75rem',
+          color: 'var(--text-muted)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.4rem',
+        }}>
+          {jkPrediction !== null && (
+            <span>
+              Published correlation (Jerauld and Kazemi, 2022):{' '}
+              <strong className="mono" style={{ color: 'var(--text-main)' }}>{jkPrediction.toFixed(2)} mN/m</strong>{' '}
+              <span className="mono">
+                (MARS &minus; J&amp;K = {jkDelta >= 0 ? '+' : ''}{jkDelta.toFixed(2)} mN/m)
+              </span>
+            </span>
+          )}
+          {chenPrediction !== null && (
+            <span>
+              Published correlation (Chen et al., 2024 GMDH):{' '}
+              <strong className="mono" style={{ color: 'var(--text-main)' }}>{chenPrediction.toFixed(2)} mN/m</strong>{' '}
+              <span className="mono">
+                (MARS &minus; Chen = {chenDelta >= 0 ? '+' : ''}{chenDelta.toFixed(2)} mN/m)
+              </span>
+            </span>
+          )}
+        </div>
+      )}
+
+      {isBoundaryAdjacent && altP50 !== null && (
         <div style={{
           marginTop: '0.65rem',
           padding: '0.45rem 0.75rem',
           background: 'rgba(245, 158, 11, 0.10)',
           border: '1px solid rgba(245, 158, 11, 0.30)',
           borderRadius: 'var(--radius-sm)',
-          fontSize: '0.71rem',
+          fontSize: '0.72rem',
           color: 'var(--yellow)',
           lineHeight: 1.45,
           display: 'flex',
@@ -161,7 +207,9 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
         }}>
           <Info size={14} style={{ flexShrink: 0 }} />
           <span>
-            Regime-boundary band (Paper 3 §8.3): cross-regime equation step Δγ = {boundaryDelta.toFixed(2)} mN/m; interval widened to cover both equations.
+            Regime-boundary band (Paper 3 §8.3): {regime === 'sup' ? 'Supercritical' : 'Subcritical'} = {p50.toFixed(2)} mN/m,{' '}
+            {altRegime === 'sup' ? 'Supercritical' : 'Subcritical'} = {altP50.toFixed(2)} mN/m
+            {boundaryDelta !== null && <> (&Delta;&gamma; = {boundaryDelta.toFixed(2)} mN/m added to interval)</>}.
           </span>
         </div>
       )}
@@ -189,7 +237,7 @@ export default function PredictionDisplay({ result, inputs, unitSystem, onOpenAg
         status={status}
         adStatus={adStatus}
         message={message}
-        uif={uif}
+        halfWidth80={hw80}
         h={h}
         hStar={hStar}
         checks={checks}

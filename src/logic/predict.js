@@ -7,9 +7,9 @@
  *   3. Near-critical training data gap: |T - Tc_mix| <= 2.0 K AND |P - Pc_mix| <= 0.5 MPa
  *   4. MinMax feature scaling to [-1, +1] + binary hurdle flags {-1, +1}
  *   5. Exact MARS hinge equation evaluation (Sub-16t / Sup-35t)
- *   6. Unified 5-gate Composite Trust Verdict & conformal interval propagation
- *   7. Jerauld & Kazemi (2022) correlation for pure CO₂ (F7)
- *   8. Subcritical impure-stream correction (F8)
+ *   6. Unified Composite Trust Verdict & LOCO split-conformal interval propagation
+ *   7. Jerauld & Kazemi (2022) correlation for pure CO₂ (W10)
+ *   8. Chen et al. (2024) GMDH correlation for impure CO₂ streams (valid up to 80 mol% CH₄, 75 mol% N₂)
  */
 
 import { scaleFeatures } from './scalers.js';
@@ -55,13 +55,9 @@ export const detectRegime = (Pr, Tr, Pc_mix = Pc.CO2, Tc_mix = Tc.CO2) => {
   // zero observations within ±2.0 °C (K) AND ±0.5 MPa of mixture critical point
   const isNearCritical = dT <= 2.0 && dP <= 0.5;
 
-  // Legacy wide boundary check (predict() overrides with F5 narrowed band)
-  const isBoundaryAdjacent = Math.abs(Pr - 1.0) <= 0.05 || Math.abs(Tr - 1.0) <= 0.05;
-
   return {
     regime: supercritical ? 'sup' : 'sub',
     isNearCritical,
-    isBoundaryAdjacent,
   };
 };
 
@@ -87,21 +83,26 @@ export const jerauldKazemi = (T_K, rhoWater, rhoGas, MCM = 0, BCM = 0) => {
 };
 
 /**
- * Subcritical impure-stream correction (Paper 3, Table S7).
- * Pr = P / Pc,eff; drhoSq = (brine - gas-mixture density)² in (g/cm³)².
- * Returns additive correction in mN/m (add to J&K prediction).
+ * Chen et al. (2024) GMDH 6-input correlation for pure and impure CO₂-brine IFT.
+ * ACS Omega 9(7), 7937–7957. Valid up to 80 mol% CH₄ and 75 mol% N₂.
  *
- * Apply only to subcritical impure streams with inputs inside the correction's
- * training bounds: Pr in [0.0146, 0.9699], drhoSq in [0.5793, 1.2949].
- * CH₄ up to 89 mol%, N₂ up to 76 mol%.
- * Do NOT implement a supercritical correction (Paper 3 found it raised the error).
+ * @param {number} P - Pressure (MPa)
+ * @param {number} T_K - Temperature (K)
+ * @param {number} MCM - Monovalent cation molality (mol/kg)
+ * @param {number} BCM - Bivalent cation molality (mol/kg)
+ * @param {number} x_CH4 - CH₄ mole fraction [0, 0.80]
+ * @param {number} x_N2 - N₂ mole fraction [0, 0.75]
+ * @returns {number} IFT in mN/m
  */
-export const subImpurityCorrection = (Pr, drhoSq) => {
-  const hinge = (x) => Math.max(0, x);
-  const Prs = (2 * (Pr - 0.01461395)) / (0.9698644 - 0.01461395) - 1;
-  const Ds = (2 * (drhoSq - 0.57926126)) / (1.294887 - 0.57926126) - 1;
-  return 6.866 - 19.573 * hinge(-0.1992 - Prs) - 22.662 * hinge(Ds - 0.2484)
-               + 16.538 * hinge(Ds + 0.3861) + 11.653 * hinge(Prs - 0.5035);
+export const chen2024Gmdh = (P, T_K, MCM = 0, BCM = 0, x_CH4 = 0, x_N2 = 0) => {
+  const N8 = -131.961 - 1.61189 * P + 0.0194535 * P * P + 1.01047 * T_K - 0.00132743 * T_K * T_K;
+  const N9 = 52.8677 - 1.50791 * P + 0.0254271 * P * BCM + 0.0188808 * P * P + 1.96934 * BCM + 0.20259 * BCM * BCM;
+  const N10 = 38.635 - 1.5212 * MCM + 3.24198 * MCM * BCM + 0.517975 * MCM * MCM + 0.516763 * BCM * BCM;
+  const N12 = 39.3559 + 25.6457 * x_CH4 * x_CH4 + 24.5578 * x_N2 * x_N2;
+  const N7 = 60.3427 + 0.0398817 * N9 * MCM + 0.129818 * MCM * MCM - 2.41246 * N9 + 0.0444492 * N9 * N9;
+  const N4 = -42.6855 - 1.61476 * N8 - 0.00503938 * N8 * N10 + 0.0359466 * N8 * N8 + 3.40845 * N10 - 0.0254462 * N10 * N10;
+  const N3 = -5.70709 + 0.945527 * N4 + 0.0422513 * N4 * N7 - 0.0241664 * N4 * N4 + 0.242468 * N7 - 0.0187927 * N7 * N7;
+  return -237.329 + 8.59043 * N12 - 0.029114 * N12 * N3 - 0.0683583 * N12 * N12 + 2.32834 * N3 - 0.00170334 * N3 * N3;
 };
 
 /**
@@ -158,15 +159,17 @@ export const predict = (userInputs) => {
   const p50 = Math.max(12.4, Math.min(78.88, rawP50));
   const p50Clipped = p50 !== rawP50;
 
-  // F5: Boundary-discontinuity diagnostic (Paper 3 §8.3)
+  // W5: Boundary-discontinuity diagnostic (Paper 3 §8.3)
   let boundaryDelta = null;
+  let altP50 = null;
+  let altRegime = null;
   if (isBoundaryAdjacent) {
-    const altRegime = regime === 'sup' ? 'sub' : 'sup';
+    altRegime = regime === 'sup' ? 'sub' : 'sup';
     const altScaled = scaleFeatures(features, altRegime);
     altScaled.BCM_bin = scaled.BCM_bin;
     altScaled.CH4_bin = scaled.CH4_bin;
     altScaled.N2_bin  = scaled.N2_bin;
-    const altP50 = Math.max(
+    altP50 = Math.max(
       12.4,
       Math.min(78.88, altRegime === 'sup' ? marsSupercritical(altScaled) : marsSubcritical(altScaled))
     );
@@ -177,7 +180,7 @@ export const predict = (userInputs) => {
   const rho_co2 = co2Density(P, T, x_CH4, x_N2);
   const rho_brine = brineDensity(P, T, userInputs.salinity ?? MCM, BCM);
 
-  // F7: Jerauld & Kazemi (2022) correlation for pure CO₂
+  // W10: Jerauld & Kazemi (2022) correlation for pure CO₂
   const isPureCO2 = (x_CH4 || 0) === 0 && (x_N2 || 0) === 0;
   const jkInRange = T >= 298 && T <= 478 && P >= 0.1 && P <= 70;
   let jkPrediction = null;
@@ -189,23 +192,16 @@ export const predict = (userInputs) => {
     jkDelta = p50 - jkPrediction;
   }
 
-  // F8: Subcritical impure-stream hybrid (J&K + Table S7 correction)
-  let hybridPrediction = null;
+  // Optional: Chen et al. (2024) GMDH correlation for impure streams (<= 80 mol% CH4, <= 75 mol% N2)
+  let chenPrediction = null;
+  let chenDelta = null;
   const isImpure = (x_CH4 || 0) > 0 || (x_N2 || 0) > 0;
-  if (regime === 'sub' && isImpure && jkInRange) {
-    const corrPrMin = 0.01461395;
-    const corrPrMax = 0.9698644;
-    const corrDsMin = 0.57926126;
-    const corrDsMax = 1.294887;
-    if (Pr >= corrPrMin && Pr <= corrPrMax && drho_sq >= corrDsMin && drho_sq <= corrDsMax) {
-      const rhoWater = brineDensity(P, T, 0, 0);
-      const jkBase = jerauldKazemi(T, rhoWater, rho_co2, MCM, BCM);
-      const correction = subImpurityCorrection(Pr, drho_sq);
-      hybridPrediction = jkBase + correction;
-    }
+  if (isImpure && (x_CH4 || 0) <= 0.80 && (x_N2 || 0) <= 0.75) {
+    chenPrediction = chen2024Gmdh(P, T, MCM, BCM, x_CH4, x_N2);
+    chenDelta = p50 - chenPrediction;
   }
 
-  // 7. Unified 5-gate QA / Conformal UQ evaluation
+  // 7. Unified QA / LOCO Conformal UQ evaluation
   const qaInputs = {
     ...features,
     P,
@@ -225,6 +221,8 @@ export const predict = (userInputs) => {
     isNearCritical,
     isBoundaryAdjacent,
     boundaryDelta,
+    altP50,
+    altRegime,
     Pr,
     Tr,
     drho,
@@ -238,7 +236,8 @@ export const predict = (userInputs) => {
     rawP50,
     jkPrediction,
     jkDelta,
-    hybridPrediction,
+    chenPrediction,
+    chenDelta,
     ...qaResult,
   };
 };

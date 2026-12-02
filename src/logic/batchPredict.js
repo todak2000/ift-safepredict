@@ -131,7 +131,7 @@ export function exportBatchCSV(results) {
     'Row', 'Site', 'P (MPa)', 'T (K)', 'T (°C)', 'Salinity (mol/kg)', 'drho (g/cm³)', 'drho_Source',
     'MCM', 'BCM', 'x_CH4', 'x_N2', 'Brine', 'Regime',
     'IFT_P90_Conservative', 'IFT_P50_Expected', 'IFT_P10_Optimistic',
-    'Composite_Verdict', 'UIF', 'Error',
+    'Composite_Verdict', 'HalfWidth_80', 'Error',
   ]
 
   const rows = results.map(r => [
@@ -153,7 +153,7 @@ export function exportBatchCSV(results) {
     r.result?.p50?.toFixed(2) ?? '',
     r.result?.p10?.toFixed(2) ?? '',
     r.result?.status ?? '',
-    r.result?.uif ?? '',
+    r.result?.halfWidth80?.toFixed(2) ?? '',
     r.error ?? '',
   ])
 

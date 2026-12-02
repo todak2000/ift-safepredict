@@ -3,9 +3,9 @@ import { AlertTriangle, ShieldAlert, ShieldCheck, CheckCircle2 } from 'lucide-re
 import RichScientificText from './RichScientificText.jsx'
 
 const LABELS = {
-  GREEN: <>COMPOSITE VERDICT: GREEN &middot; In-Domain &amp; Portable</>,
-  AMBER: <>COMPOSITE VERDICT: AMBER &middot; Caution &mdash; Interval Escalated or Local Verification Advised</>,
-  RED:   <>COMPOSITE VERDICT: RED &middot; Extrapolation / Uncalibrated Shift &mdash; Do Not Rely Without Lab Data</>,
+  GREEN: <>COMPOSITE VERDICT: GREEN &middot; Within All Applicability Checks</>,
+  AMBER: <>COMPOSITE VERDICT: AMBER &middot; Caution &mdash; Wider Interval or Boundary Check</>,
+  RED:   <>COMPOSITE VERDICT: RED &middot; Extrapolation / Uncalibrated Zone &mdash; Indicative Only</>,
 }
 
 const DOT_COLORS = {
@@ -14,7 +14,7 @@ const DOT_COLORS = {
   RED: 'var(--red)',
 }
 
-export default function QualityBadge({ status, adStatus, message, uif, h, hStar, checks = [] }) {
+export default function QualityBadge({ status, adStatus, message, halfWidth80, h, hStar, checks = [] }) {
   if (!status) return null
 
   return (
@@ -32,7 +32,7 @@ export default function QualityBadge({ status, adStatus, message, uif, h, hStar,
             <RichScientificText text={message} />
           </div>
           <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', marginTop: '0.4rem', fontSize: '0.8rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-            <span>Applied Multiplier = {Number(uif).toFixed(2)}&times;</span>
+            {halfWidth80 !== undefined && <span>80% Half-Width = &plusmn;{Number(halfWidth80).toFixed(2)} mN/m</span>}
             {h !== undefined && hStar !== undefined && (
               <span>Leverage h = {h.toFixed(4)} (h* = {hStar.toFixed(4)}, AD: {adStatus || status})</span>
             )}

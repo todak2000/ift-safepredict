@@ -365,49 +365,46 @@ export default function App() {
               <div style={{ background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent)', marginBottom: '0.4rem' }}>Subcritical Architecture</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>16 Basis Terms</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>T<sub>r</sub> &lt; 1.0 or P<sub>r</sub> &lt; 1.0 &mdash; LOCO median nRMSE 10.16%; UIF<sub>interval</sub> = 4.21 triggers local calibration guardrails.</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>T<sub>r</sub> &lt; 1.0 or P<sub>r</sub> &lt; 1.0 &mdash; LOCO 80% half-width &plusmn;4.06 mN/m (pure CO₂) / &plusmn;12.54 mN/m (impure).</div>
               </div>
               <div style={{ background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-sup)', marginBottom: '0.4rem' }}>Supercritical Architecture</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>35 Basis Terms</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>T<sub>r</sub> &ge; 1.0 and P<sub>r</sub> &ge; 1.0 &mdash; EV R<sup>2</sup> = 0.9452 (5.62% nRMSE); portable UIF<sub>interval</sub> = 1.06 (Green tier).</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>T<sub>r</sub> &ge; 1.0 and P<sub>r</sub> &ge; 1.0 &mdash; LOCO 80% half-width &plusmn;3.92 mN/m (pure CO₂) / &plusmn;12.76 mN/m (impure).</div>
               </div>
               <div style={{ background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--green)', marginBottom: '0.4rem' }}>Composite Trust Audit</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>Zero Hallucination</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>Synthesises Kay&apos;s regime, Hat leverage h*, &plusmn;2 °C near-critical window, UIF<sub>interval</sub> portability, and capillary seal odds.</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>Synthesises Kay&apos;s regime, Hat leverage h*, &plusmn;2 °C near-critical window, training bounds, and capillary seal odds.</div>
               </div>
             </div>
 
-            <h3 style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', margin: '1.5rem 0 0.5rem', color: 'var(--text-main)' }}>Validation &amp; Cross-Laboratory Benchmarks</h3>
+            <h3 style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', margin: '1.5rem 0 0.5rem', color: 'var(--text-main)' }}>Validation &amp; Cross-Campaign Benchmarks</h3>
             <div className="batch-table-container" style={{ margin: '0.75rem 0 1.25rem' }}>
               <table className="batch-table">
                 <thead>
                   <tr>
                     <th>Regime</th>
                     <th>Model</th>
-                    <th>Test nRMSE</th>
-                    <th>2-Lab EV nRMSE</th>
-                    <th>All-Lab LOCO Median</th>
-                    <th>Conformal q80 / UIF</th>
+                    <th>Test 80% Half-Width</th>
+                    <th>LOCO 80% (Pure / Impure)</th>
+                    <th>EV 80% Check</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td>Subcritical</td>
                     <td>MARS 16-term</td>
-                    <td>5.95%</td>
-                    <td>9.96% (Agg.) / 17.95% (All)</td>
-                    <td>10.16% (14 labs, LOCO)</td>
-                    <td>±2.69 mN/m · UIF 4.21</td>
+                    <td>±2.69 mN/m</td>
+                    <td>±4.06 / ±12.54 mN/m</td>
+                    <td>75.3% (85 EV pts inside envelope)</td>
                   </tr>
                   <tr>
                     <td>Supercritical</td>
                     <td>MARS 35-term</td>
-                    <td>5.60%</td>
-                    <td>5.62% (R² = 0.9452)</td>
-                    <td>5.65% (15 labs)</td>
-                    <td>±2.25 mN/m · UIF 1.06</td>
+                    <td>±2.25 mN/m</td>
+                    <td>±3.92 / ±12.76 mN/m</td>
+                    <td>100% (92 EV pts)</td>
                   </tr>
                 </tbody>
               </table>
@@ -422,7 +419,7 @@ export default function App() {
       )}
 
       <footer className="app-footer" style={{ marginTop: '3rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border)', textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-        <div>IFT-SafePredict &middot; White-Box MARS + Conformal Assurance Intelligence &middot; Universiti Teknologi PETRONAS</div>
+        <div>Equations: Olagunju et al., Tables 10 to 12. Intervals: split conformal on leave-one-campaign-out residuals of 14 training campaigns per regime, separate for pure and impure CO₂; EV coverage shown for information. Model version 2026-12-02.</div>
         <div style={{ marginTop: '0.35rem' }}>
           <a href={BASE + 'analytics'} style={{ color: 'var(--text-dim)', textDecoration: 'none' }}>Internal Performance Monitor</a>
         </div>

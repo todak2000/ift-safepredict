@@ -24,8 +24,7 @@ export default function ScenarioComparison({ scenarios, onRemove }) {
       </div>
       <div className="scenario-grid">
         {scenarios.map((s, i) => {
-          const uifPort = Number(s.result.uifPortability ?? s.result.uif)
-          const mult = Number(s.result.uif ?? 1.0)
+          const hw80 = Number(s.result.halfWidth80 ?? s.result.halfWidth ?? 0)
           return (
             <div key={i} className="scenario-card">
               <button className="remove-btn" onClick={() => onRemove(i)} title="Remove"><X size={14} /></button>
@@ -44,7 +43,8 @@ export default function ScenarioComparison({ scenarios, onRemove }) {
                 <div>Brine: <span className="mono">{s.inputs.brineType}</span> (MCM = {s.inputs.MCM} mol/kg)</div>
                 <div>Regime: <strong>{s.result.regime === 'sup' ? 'Supercritical (35-term)' : 'Subcritical (16-term)'}</strong></div>
                 <div className="mono" style={{ color: STATUS_COLORS[s.result.status], fontWeight: 700, marginTop: '0.35rem' }}>
-                  {s.result.status} &middot; UIF {uifPort.toFixed(2)} &middot; &times;{mult.toFixed(1)}                </div>
+                  {s.result.status} &middot; &plusmn;{hw80.toFixed(2)} mN/m (80%)
+                </div>
               </div>
             </div>
           )

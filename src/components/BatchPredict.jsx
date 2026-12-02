@@ -227,7 +227,7 @@ export default function BatchPredict() {
                   <th>P50</th>
                   <th>P10</th>
                   <th>Verdict</th>
-                  <th>UIF</th>
+                  <th>80% ±</th>
                 </tr>
               </thead>
               <tbody>
@@ -255,7 +255,7 @@ export default function BatchPredict() {
                         </span>
                       ) : '—'}
                     </td>
-                    <td>{r.result ? `${r.result.uif.toFixed(2)}×` : '—'}</td>
+                    <td>{r.result ? `±${(r.result.halfWidth80 ?? r.result.halfWidth ?? 0).toFixed(2)}` : '—'}</td>
                   </tr>
                 ))}
               </tbody>

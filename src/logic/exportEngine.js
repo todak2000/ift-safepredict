@@ -135,7 +135,7 @@ function addExecutiveFooters(doc, docLabel) {
  * Export a single HUD prediction as CSV.
  */
 export const exportCSV = (inputs, result, regime) => {
-  const { p10, p50, p90, status, uif, message } = result;
+  const { p10, p50, p90, status, halfWidth80, message } = result;
   const rows = [
     ['Field', 'Value', 'Unit'],
     ['Model Version', MODEL_VERSION, ''],
@@ -155,7 +155,7 @@ export const exportCSV = (inputs, result, regime) => {
     ['IFT P50 (Expected)', p50.toFixed(2), 'mN/m'],
     ['IFT P10 (Optimistic)', p10.toFixed(2), 'mN/m'],
     ['Composite Verdict', status, ''],
-    ['Applied Interval Multiplier', uif, ''],
+    ['80% Half-Width (mN/m)', halfWidth80, ''],
     ['Assurance Summary', toPdfSafeText(message), ''],
     ['Citation', CITATION, ''],
   ];
@@ -231,7 +231,7 @@ export const exportPDF = async (inputs, result, regime) => {
     margin: TABLE_MARGIN,
     head: [['Containment Assurance Metric', 'Result', 'Reference Basis']],
     body: [
-      ['Composite Trust Verdict', result.status, `Multiplier = ${Number(result.uif).toFixed(2)}x`],
+      ['Composite Trust Verdict', result.status, `80% Half-Width = ±${Number(result.halfWidth80 ?? result.halfWidth).toFixed(2)} mN/m`],
       ['Thermodynamic Regime', regime === 'sup' ? 'Supercritical (Sup-MARS-35t)' : 'Subcritical (Sub-MARS-16t)', 'Kay\'s Mixing Rule'],
       ['Applicability Domain Leverage', `h = ${result.h?.toFixed(4)} (Threshold h* = ${result.hStar?.toFixed(4)})`, `AD Status: ${result.adStatus || result.status}`],
       ['Assurance Finding', toPdfSafeText(result.message), 'Conformal Audit'],
@@ -461,7 +461,7 @@ export const exportAssuranceBriefPDF = async (report) => {
       [
         'Composite Trust Audit',
         toPdfSafeText(
-          `${report.audit.compositeVerdict} | Model: ${report.prescription.eqCited} | Leverage h = ${report.audit.leverageH} (h* = ${report.audit.leverageThreshold}) | Cross-Lab UIF = ${report.audit.uifPortability.toFixed(2)}`
+          `${report.audit.compositeVerdict} | Model: ${report.prescription.eqCited} | Leverage h = ${report.audit.leverageH} (h* = ${report.audit.leverageThreshold}) | 80% Half-Width = ±${Number(report.audit.halfWidth80 ?? 0).toFixed(2)} mN/m`
         ),
       ],
       ['Primary Risk Diagnosis', toPdfSafeText(report.prescription.primaryRisk)],
@@ -564,7 +564,7 @@ export const exportAssuranceBriefPDF = async (report) => {
 export const exportScenariosCSV = (scenarios) => {
   const header = [
     'Scenario', 'Regime', 'P (MPa)', 'T (K)', 'Density Contrast (g/cm3)', 'MCM', 'BCM',
-    'x_CH4', 'x_N2', 'Brine', 'IFT P50', 'IFT P10', 'IFT P90', 'QA Status', 'UIF',
+    'x_CH4', 'x_N2', 'Brine', 'IFT P50', 'IFT P10', 'IFT P90', 'QA Status', 'HalfWidth_80',
   ];
 
   const rows = scenarios.map((s, i) => [
@@ -573,7 +573,7 @@ export const exportScenariosCSV = (scenarios) => {
     s.inputs.P, s.inputs.T, s.inputs.drho,
     s.inputs.MCM, s.inputs.BCM, s.inputs.x_CH4, s.inputs.x_N2, s.inputs.brineType,
     s.result.p50.toFixed(2), s.result.p10.toFixed(2), s.result.p90.toFixed(2),
-    s.result.status, s.result.uif,
+    s.result.status, s.result.halfWidth80 ?? s.result.halfWidth,
   ]);
 
   const csv = [header, ...rows]

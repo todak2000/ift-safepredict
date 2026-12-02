@@ -253,7 +253,7 @@ export default function AgentCopilot({ currentInputs, onApplyInputs }) {
               <span>2. Composite Conformal Trust Audit</span>
             </div>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              Evaluates closed-form 16-term / 35-term MARS equations and verifies Kay&apos;s phase regime, Hat-matrix leverage h*, ±2 °C near-critical exclusion, cross-laboratory UIF<sub>interval</sub> portability, and thermal training bounds.
+              Evaluates closed-form 16-term / 35-term MARS equations and verifies Kay&apos;s phase regime, Hat-matrix leverage h*, ±2 °C near-critical exclusion, LOCO prediction intervals, and thermal training bounds.
             </p>
           </div>
 

@@ -127,7 +127,7 @@ ift-safepredict/
 │   │   ├── marsEngine.js      # MARS hinge functions (sub 16t + sup 35t)
 │   │   ├── scalers.js          # MinMax scaler bounds per regime
 │   │   ├── predict.js          # Prediction pipeline
-│   │   ├── qaValidator.js      # Conformal UQ / UIF escalation
+│   │   ├── qaValidator.js      # LOCO split-conformal UQ & applicability checks
 │   │   ├── eosEngine.js        # Optional EOS density estimation
 │   │   └── exportEngine.js     # CSV/PDF export
 │   ├── components/             # React UI components
@@ -152,4 +152,4 @@ This tool is 100% client-side. All computation runs in your browser. No data is 
 
 ## 📄 Citation
 
-> Olagunju, D. et al. (2026). *Closed-Form MARS Equations with Calibrated Conformal Uncertainty for CO₂–Brine Interfacial Tension Prediction in Geological Carbon Storage.*
+> Olagunju, D. et al. (2026). *Explicit Dual-Regime MARS Equations for CO₂–Brine Interfacial Tension Prediction with Applicability Checks and Held-Out Campaign Intervals.*

@@ -218,17 +218,15 @@ const EQ_SUP_MARS_B = `\\begin{aligned}
 \\end{aligned}`
 
 const EQ_UQ = `\\begin{aligned}
-\\hat{\\gamma}_{P_{10}} &= \\hat{\\gamma}_{P_{50}} + \\delta_{\\mathrm{base}} \\cdot \\psi \\\\[6pt]
-\\hat{\\gamma}_{P_{90}} &= \\hat{\\gamma}_{P_{50}} - \\delta_{\\mathrm{base}} \\cdot \\psi \\\\[8pt]
-\\delta_{\\mathrm{base}} &= \\begin{cases}
-  2.6928\\;\\text{mN/m} & \\text{(subcritical)} \\\\
-  2.2507\\;\\text{mN/m} & \\text{(supercritical)}
-\\end{cases} \\\\[8pt]
-\\psi &= \\begin{cases}
-  1.00 & \\text{GREEN} \\quad h \\le h^* \\\\
-  \\psi_{\\mathrm{UIF}} & \\text{AMBER} \\quad h^* < h \\le 3h^*\\;(\\psi_{\\mathrm{UIF}} = 4.21\\;\\text{sub},\\;1.06\\;\\text{sup}) \\\\
-  \\psi_{\\mathrm{UIF}} & \\text{RED} \\quad h > 3h^*\\;(\\text{full portability multiplier applied})
-\\end{cases}
+\\hat{\\gamma}_{P_{10}} &= \\hat{\\gamma}_{P_{50}} + h_{80}, \\qquad
+\\hat{\\gamma}_{P_{90}} = \\hat{\\gamma}_{P_{50}} - h_{80} \\\\[8pt]
+h_{80} &= \\begin{cases}
+  4.06\\;\\text{mN/m} & \\text{subcritical, pure CO}_2 \\;(h_{95}=7.43) \\\\
+  12.54\\;\\text{mN/m} & \\text{subcritical, impure CO}_2 \\;(h_{95}=19.86) \\\\
+  3.92\\;\\text{mN/m} & \\text{supercritical, pure CO}_2 \\;(h_{95}=8.13) \\\\
+  12.76\\;\\text{mN/m} & \\text{supercritical, impure CO}_2 \\;(h_{95}=19.29)
+\\end{cases} \\\\[6pt]
+h_{80,\\text{band}} &= h_{80} + \\left|\\hat{\\gamma}_{\\text{sub}} - \\hat{\\gamma}_{\\text{sup}}\\right| \\quad \\text{(within regime-boundary band)}
 \\end{aligned}`
 
 const EQ_EOS_CO2 = `\\begin{aligned}
@@ -424,12 +422,11 @@ export default function EquationsTab() {
       {/* ── Section 6: Uncertainty Quantification ── */}
       <Section title="6 · Conformal Prediction & Uncertainty Quantification">
         <p style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginBottom: '0.75rem', lineHeight: 1.6 }}>
-          80 % conformal prediction intervals are computed from the MARS point estimate
-          <InlineMath latex="\hat{\gamma}_{P_{50}}" /> by scaling a regime-specific
-          base half-width by the Uncertainty Interval Factor (UIF){' '}
-          <InlineMath latex="\psi" />.
+          80% and 95% split-conformal prediction intervals are calibrated on leave-one-campaign-out (LOCO)
+          residuals of the 14 training-pool campaigns per regime, separately for pure CO₂ and impure CO₂
+          streams (with N₂ or CH₄). External validation campaigns are not used to set intervals.
         </p>
-        <EqBlock label="80% prediction interval" latex={EQ_UQ} />
+        <EqBlock label="80% and 95% prediction intervals" latex={EQ_UQ} />
       </Section>
 
       {/* ── Section 7: EOS Density Correlations ── */}

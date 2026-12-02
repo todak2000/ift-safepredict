@@ -459,28 +459,22 @@ function buildInputSheet(ws, wb) {
   p50Row.getCell(2).numFmt = '0.00';
   const p50RowNum = p50Row.number;
 
-  // UIF formula
-  // Domain check: any of Pr, Tr, MCM, BCM, x_CH4, x_N2, drho_sq out of sub or sup bounds
-  // Simplified: flag if Pr or Tr out of bounds of active regime
-  const uifFormula = (
-    `=IF(OR(` +
-      `AND(B${regimeRowNum}="Subcritical",OR(B${prRowNum}<0.0135,B${prRowNum}>4.695,B6>1.5)),` +
-      `AND(B${regimeRowNum}="Supercritical",OR(B${prRowNum}<1.000,B${prRowNum}>9.419,B6>5.0))` +
-    `),2.50,` +
-    `IF(B${regimeRowNum}="Subcritical",2.50,IF(B${brineRowNum}="Na2SO4",1.97,1.00)))`
+  // 80% LOCO split-conformal half-width (sub/sup × pure/impure)
+  const hwFormula = (
+    `=IF(B${regimeRowNum}="Subcritical",` +
+      `IF(OR(B7>0,B8>0),12.54,4.06),` +
+      `IF(OR(B7>0,B8>0),12.76,3.92))`
   );
 
-  const uifRow = ws.addRow(['UIF Factor', uifFormula, '', 'Uncertainty Inflation Factor']);
-  uifRow.eachCell(c => { c.border = border('thin'); });
-  uifRow.getCell(2).font = font(true);
-  uifRow.getCell(2).numFmt = '0.00';
-  const uifRowNum = uifRow.number;
-
-  const qBase = `IF(B${regimeRowNum}="Subcritical",2.6928,2.2507)`;
+  const hwRow = ws.addRow(['80% LOCO Half-Width (mN/m)', hwFormula, 'mN/m', 'Split-conformal on 14 held-out training campaigns']);
+  hwRow.eachCell(c => { c.border = border('thin'); });
+  hwRow.getCell(2).font = font(true);
+  hwRow.getCell(2).numFmt = '0.00';
+  const hwRowNum = hwRow.number;
 
   const p90Row = ws.addRow([
     'IFT P90 — Conservative lower (mN/m)',
-    `=MAX(12.4,B${p50RowNum}-(${qBase})*B${uifRowNum})`,
+    `=MAX(12.4,B${p50RowNum}-B${hwRowNum})`,
     'mN/m', 'Conservative (low IFT) conformal bound',
   ]);
   p90Row.eachCell(c => { c.border = border('thin'); });
@@ -489,7 +483,7 @@ function buildInputSheet(ws, wb) {
 
   const p10Row = ws.addRow([
     'IFT P10 — Optimistic upper (mN/m)',
-    `=MIN(78.88,B${p50RowNum}+(${qBase})*B${uifRowNum})`,
+    `=MIN(78.88,B${p50RowNum}+B${hwRowNum})`,
     'mN/m', 'Optimistic (high IFT) conformal bound',
   ]);
   p10Row.eachCell(c => { c.border = border('thin'); });
@@ -498,14 +492,14 @@ function buildInputSheet(ws, wb) {
 
   const qaRow = ws.addRow([
     'Composite Trust Verdict',
-    `=IF(AND(B${regimeRowNum}="Subcritical",B6>1.5),"RED ⚠ Out-of-Domain",IF(B${uifRowNum}>1,"YELLOW ⚠ Escalated / Verify Locally","GREEN ✓ Certified Portable"))`,
-    '', 'GREEN / YELLOW / RED',
+    `=IF(OR(AND(B${regimeRowNum}="Subcritical",OR(B${prRowNum}<0.0135,B${prRowNum}>4.695,B6>1.5,(B3-273.15)>110)),AND(B${regimeRowNum}="Supercritical",OR(B${prRowNum}<1.000,B${prRowNum}>9.419,AND((B3-273.15)>=120,(B3-273.15)<=140)))),"RED ⚠ Extrapolation / Uncalibrated",IF(OR(B7>0,B8>0,B${brineRowNum}="Na2SO4"),"AMBER ⚠ Caution","GREEN ✓ Within Checks"))`,
+    '', 'GREEN / AMBER / RED',
   ]);
   qaRow.eachCell(c => { c.border = border('thin'); });
   qaRow.getCell(2).font = font(true);
   const qaRowNum = qaRow.number;
 
-  const verRow = ws.addRow(['Model Version', 'IFT-SafePredict v1.0 | Sub-MARS-16t | Sup-MARS-35t', '', '']);
+  const verRow = ws.addRow(['Model Version', 'Model version 2026-12-02 | Sub-MARS-16t | Sup-MARS-35t', '', '']);
   verRow.getCell(2).font = font(false, 9, C.textMuted);
   verRow.eachCell(c => { c.border = border('thin'); });
 
@@ -591,15 +585,15 @@ function buildInstructionsSheet(ws) {
   p('Brine type: Select from dropdown. Sets internal binary flags (BCM_bin, CH4_bin, N2_bin) automatically.');
   ws.addRow([]);
   h2('§3  Composite Trust Verdict interpretation');
-  p('GREEN ✓   : Supercritical input within validated domain & portable conformal regime (UIF=1.00).');
-  p('YELLOW ⚠  : Subcritical cross-lab shift (UIF_interval=4.21, full portability multiplier) or Na₂SO₄ offset.');
-  p('RED ⚠     : Input outside training domain bounds (e.g. subcritical BCM > 1.5 mol/kg). Collect n ≥ 30 lab points.');
+  p('GREEN ✓   : Within all applicability checks.');
+  p('AMBER ⚠   : Impure CO₂ stream, regime-boundary band, Na₂SO₄ brine, borderline leverage, or output clamp.');
+  p('RED ⚠     : Outside training range, subcritical T > 110 °C, subcritical BCM > 1.5, supercritical 120–140 °C band, or near-critical window.');
   ws.addRow([]);
   h2('§4  Model training summary');
   p('Dataset    : 3,265 CO₂-Brine IFT measurements (1,400 subcritical + 1,865 supercritical), 16 laboratories.');
   p('Subcritical: MARS 16-term (compliance-fixed). Test nRMSE=5.95%, R²=0.939. Features: Pr, Tr, Δρ², x_CH₄, CH4_bin.');
   p('Supercritical: MARS 35-term. Test nRMSE=5.60%, R²=0.928. Features: all 10 (Pr,Tr,MCM,BCM,x_CH₄,x_N₂,Δρ²,BCM_bin,CH4_bin,N2_bin).');
-  p('UQ: 80% conformal prediction intervals. Base half-width ±2.6928 mN/m (sub), ±2.2507 mN/m (sup).');
+  p('UQ: 80% split-conformal intervals on 14 held-out training campaigns: ±4.06 mN/m (sub pure), ±12.54 mN/m (sub impure), ±3.92 mN/m (sup pure), ±12.76 mN/m (sup impure).');
   p('P10/P90 clamped at physical limits: floor 12.4 mN/m, cap 78.88 mN/m.');
   ws.addRow([]);
   h2('§5  Citation');

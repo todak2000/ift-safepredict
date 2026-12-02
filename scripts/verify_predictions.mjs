@@ -108,7 +108,7 @@ for (const sc of SCENARIOS) {
   console.log(`  Regime: ${res.regime}${res.isNearCritical ? ' (near-critical)' : ''}`);
   console.log(`  P50=${res.p50.toFixed(4)} mN/m, PI=[${res.p10.toFixed(4)}, ${res.p90.toFixed(4)}]`);
   console.log(`  True IFT=${sc.trueIFT}, Error=${err.toFixed(4)} mN/m (${pctErr.toFixed(2)}%)`);
-  console.log(`  QA: ${res.status} (UIF=${res.uif}, h=${res.h.toFixed(4)}/h*=${res.hStar.toFixed(4)})${res.liEtAlFlag ? ', Li-et-al bias flag' : ''}`);
+  console.log(`  QA: ${res.status} (80% ±${res.halfWidth80.toFixed(2)}, h=${res.h.toFixed(4)}/h*=${res.hStar.toFixed(4)})${res.liEtAlFlag ? ', Na2SO4 flag' : ''}`);
 
   if (res.regime === 'sub') { subCount++; subRMSE += err * err; }
   else { supCount++; supRMSE += err * err; }
